@@ -12,21 +12,18 @@ const PORT = Number(process.env.PORT || 3000);
 app.use(express.json({ limit: "20kb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
-const required = [
-  "RAZORPAY_KEY_ID",
-  "RAZORPAY_KEY_SECRET",
-  "RAZORPAY_PLAN_ID"
-];
-
-const missing = required.filter((key) => !process.env[key]);
-if (missing.length) {
-  console.error("Missing environment variables:", missing.join(", "));
-  process.exit(1);
-}
+// ==========================================
+// HARDCODED CREDENTIALS & IDs (From your prompt & screenshot)
+// ==========================================
+const RAZORPAY_KEY_ID = "rzp_live_U8nlNkL4exfEt1";
+const RAZORPAY_KEY_SECRET = "uFbmG64k2x4eVCNjPyeKUD7o";
+const RAZORPAY_PLAN_ID = "plan_U8QXj2PEbCa9UK"; // Study tracker | ₹29.00 every month
+const RAZORPAY_OFFER_ID = "offer_U8QvQhViC4Dozk"; // Launch offer
+// ==========================================
 
 const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_KEY_ID,
-  key_secret: process.env.RAZORPAY_KEY_SECRET
+  key_id: RAZORPAY_KEY_ID,
+  key_secret: RAZORPAY_KEY_SECRET
 });
 
 const createLimiter = rateLimit({
@@ -50,8 +47,8 @@ function cleanText(value, max = 120) {
 
 app.get("/api/config", (_req, res) => {
   res.json({
-    keyId: process.env.RAZORPAY_KEY_ID,
-    planId: process.env.RAZORPAY_PLAN_ID
+    keyId: RAZORPAY_KEY_ID,
+    planId: RAZORPAY_PLAN_ID
   });
 });
 
@@ -77,7 +74,7 @@ app.post("/api/create-subscription", createLimiter, async (req, res) => {
     );
 
     const payload = {
-      plan_id: process.env.RAZORPAY_PLAN_ID,
+      plan_id: RAZORPAY_PLAN_ID,
       total_count: totalCount,
       quantity: 1,
       customer_notify: true,
@@ -91,15 +88,15 @@ app.post("/api/create-subscription", createLimiter, async (req, res) => {
 
     // The offer must already exist in the same Razorpay account and be
     // configured correctly in the Dashboard. It is not a payment amount override.
-    if (process.env.RAZORPAY_OFFER_ID) {
-      payload.offer_id = process.env.RAZORPAY_OFFER_ID;
+    if (RAZORPAY_OFFER_ID) {
+      payload.offer_id = RAZORPAY_OFFER_ID;
     }
 
     const subscription = await razorpay.subscriptions.create(payload);
 
     return res.json({
       subscriptionId: subscription.id,
-      keyId: process.env.RAZORPAY_KEY_ID,
+      keyId: RAZORPAY_KEY_ID,
       planId: subscription.plan_id,
       status: subscription.status,
       shortUrl: subscription.short_url || null
@@ -127,7 +124,7 @@ app.post("/api/verify-subscription", verifyLimiter, async (req, res) => {
     // Razorpay subscription checkout signature:
     // HMAC_SHA256(payment_id + "|" + subscription_id, key_secret)
     const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+      .createHmac("sha256", RAZORPAY_KEY_SECRET)
       .update(`${paymentId}|${subscriptionId}`)
       .digest("hex");
 
@@ -141,7 +138,7 @@ app.post("/api/verify-subscription", verifyLimiter, async (req, res) => {
     // Fetch from Razorpay after signature verification; never trust browser status.
     const subscription = await razorpay.subscriptions.fetch(subscriptionId);
 
-    if (subscription.plan_id !== process.env.RAZORPAY_PLAN_ID) {
+    if (subscription.plan_id !== RAZORPAY_PLAN_ID) {
       return res.status(400).json({ verified: false, error: "This subscription does not match the configured study plan." });
     }
 
